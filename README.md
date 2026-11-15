@@ -30,7 +30,11 @@ This repository contains a full **Physics-Informed Digital Twin** solution for r
 ├── tests/                       # pytest test suite
 │   ├── test_physics_features.py # Tests for physics feature engineering
 │   ├── test_data_integrity.py   # Dataset schema/range integrity tests
-│   └── test_degradation_trend.py# Tests for RUL trend fitting
+│   ├── test_degradation_trend.py# Tests for RUL trend fitting
+│   ├── test_cmapss_benchmark.py # Tests for C-MAPSS benchmark helpers
+│   ├── test_predict.py          # Tests for stacked-inference helpers
+│   ├── test_physics_correlation.py # Tests for correlation helpers
+│   └── test_benchmark_inference.py # Tests for inference-benchmark helpers
 ├── models/                      # Saved trained models (.pkl)
 ├── results/                     # Output directory for predictions and reports
 │   ├── predictions.csv          # Inference predictions with uncertainty bounds
@@ -125,4 +129,4 @@ pip install pandas numpy scipy scikit-learn matplotlib pytest
 python -m pytest -q
 ```
 
-The tests in `tests/` cover the physics-informed feature engineering in `src/physics_features.py`, the RUL trend fitting in `src/degradation_trend.py` (model selection, threshold-crossover math, and an end-to-end fit on the real engine data in `data/`), the dataset schema/range integrity checks in `tests/test_data_integrity.py`, the C-MAPSS benchmark helpers in `src/cmapss_benchmark.py` (physics proxy ratios, piecewise-linear RUL targets, and the feature-column list — no NASA dataset or xgboost needed to run them), the stacked-inference helpers in `src/predict.py` (base-model stacking and bootstrap percentile bands, tested with stub models), and the correlation helpers in `src/physics_correlation.py` (Pearson/Spearman computation with non-finite rows ignored, and the per-pair report descriptions).
+The tests in `tests/` cover the physics-informed feature engineering in `src/physics_features.py`, the RUL trend fitting in `src/degradation_trend.py` (model selection, threshold-crossover math, and an end-to-end fit on the real engine data in `data/`), the dataset schema/range integrity checks in `tests/test_data_integrity.py`, the C-MAPSS benchmark helpers in `src/cmapss_benchmark.py` (physics proxy ratios, piecewise-linear RUL targets, and the feature-column list — no NASA dataset or xgboost needed to run them), the stacked-inference helpers in `src/predict.py` (base-model stacking and bootstrap percentile bands, tested with stub models), and the correlation helpers in `src/physics_correlation.py` (Pearson/Spearman computation with non-finite rows ignored, and the per-pair report descriptions), and the inference-benchmark helpers in `src/benchmark_inference.py` (per-pass latency timing, predictions-per-second throughput, and the latency report markdown — tested with stub models and a fake timer, no trained model files needed).
