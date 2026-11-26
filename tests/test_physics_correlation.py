@@ -14,8 +14,10 @@ def make_df(x, y):
 def test_perfect_positive_correlation():
     df = make_df([1.0, 2.0, 3.0, 4.0], [2.0, 4.0, 6.0, 8.0])
     r_val, rho_val = compute_pair_correlation(df, "feat", "target")
-    assert r_val == 1.0
-    assert rho_val == 1.0
+    # Exact equality is brittle: scipy's pearsonr can return
+    # 0.9999999999999998 instead of 1.0 for perfectly linear data.
+    assert r_val == pytest.approx(1.0)
+    assert rho_val == pytest.approx(1.0)
 
 
 def test_perfect_negative_correlation():
@@ -31,8 +33,9 @@ def test_non_finite_rows_are_ignored():
         [2.0, 4.0, 6.0, 8.0, 10.0],
     )
     r_val, rho_val = compute_pair_correlation(df, "feat", "target")
-    assert r_val == 1.0
-    assert rho_val == 1.0
+    # Same floating-point caveat as the perfect-correlation tests above.
+    assert r_val == pytest.approx(1.0)
+    assert rho_val == pytest.approx(1.0)
 
 
 def test_monotonic_but_nonlinear_scores_spearman_above_pearson():
