@@ -2,21 +2,95 @@ import pandas as pd
 import numpy as np
 import joblib
 import os
-from sklearn.model_selection import GroupKFold
-from sklearn.ensemble import RandomForestRegressor
-from sklearn.linear_model import Ridge
-from sklearn.preprocessing import StandardScaler
-from sklearn.pipeline import make_pipeline
-from sklearn.metrics import r2_score, mean_absolute_error, mean_squared_error
-from xgboost import XGBRegressor
-from lightgbm import LGBMRegressor
 
 try:  # package import: `python -m src.train_models`
     from src.physics_features import add_physics_features
 except ImportError:  # plain script: `python src/train_models.py`
     from physics_features import add_physics_features
 
+# Feature lists and targets, kept at module level so tests can check them
+# without running the training pipeline.
+RAW_FEATURES = [
+    'Cycle',  # Strongest predictor of health degradation
+    'Altitude_m', 'Mach', 'Tamb_K', 'Pamb_Pa', 'RPM_rev_min', 'FuelFlow_kg_s',
+    'P2_Pa', 'T2_K', 'P3_Pa', 'T3_K', 'P4_Pa', 'T4_K'
+]
+PHYSICS_FEATURES = [
+    'Compressor_PR', 'Compressor_TR', 'Compressor_Eff',
+    'Combustor_TRise', 'Combustor_Efficiency_Proxy',
+    'Turbine_ER', 'Turbine_TDrop', 'Turbine_Eff',
+    'Corrected_RPM', 'Corrected_FuelFlow', 'Estimated_Thrust_Proxy',
+    # New pressure loss and enthalpy features
+    'P3_P2_ratio', 'P4_P3_ratio',
+    'Enthalpy_Rise', 'Enthalpy_Drop',
+    # New cycle-interaction features
+    'Cycle_x_CompEff', 'Cycle_x_TurbEff', 'Cycle_x_CombEff', 'Cycle_x_PR'
+]
+TARGETS = [
+    'CompressorHealth', 'CombustorHealth', 'TurbineHealth',
+    'OverallHealth', 'Thrust_N', 'TSFC_g_N_s'
+]
+
+
+def compute_metrics(y_true, y_pred):
+    """R2, MAE and RMSE between true and predicted values (pure numpy)."""
+    y_true = np.asarray(y_true, dtype=float)
+    y_pred = np.asarray(y_pred, dtype=float)
+    ss_res = float(np.sum((y_true - y_pred) ** 2))
+    ss_tot = float(np.sum((y_true - np.mean(y_true)) ** 2))
+    # A constant target has no variance to explain; match sklearn's 0.0.
+    r2 = 1.0 - ss_res / ss_tot if ss_tot else 0.0
+    mae = float(np.mean(np.abs(y_true - y_pred)))
+    rmse = float(np.sqrt(np.mean((y_true - y_pred) ** 2)))
+    return {"r2": r2, "mae": mae, "rmse": rmse}
+
+
+def ridge_feature_columns(physics_features, columns):
+    """Ridge inputs: Cycle plus whichever physics features exist."""
+    return ['Cycle'] + [f for f in physics_features if f in columns]
+
+
+def bootstrap_indices(n, seed):
+    """Deterministic bootstrap resample indices for ``n`` rows."""
+    rng = np.random.default_rng(seed)
+    return rng.choice(n, size=n, replace=True)
+
+
+def render_metrics_report(targets, model_oofs, Y):
+    """Render the metrics_report.md content from OOF predictions.
+
+    ``model_oofs`` is a list of ``(name, oof_array)`` pairs, one per model.
+    """
+    lines = [
+        "# Turbojet Digital Twin - Model Training Metrics Report",
+        "",
+        "This report summarizes the Out-of-Fold (OOF) cross-validation performance using 5-Fold GroupKFold cross-validation grouped by `EngineID`.",
+        "",
+        "## Target Performance Table",
+        "",
+        "| Target | Model | $R^2$ | MAE | RMSE |",
+        "| :--- | :--- | :---: | :---: | :---: |",
+    ]
+    for i, target in enumerate(targets):
+        for name, oof in model_oofs:
+            m = compute_metrics(Y[:, i], oof[:, i])
+            lines.append(
+                f"| **{target}** | {name} | {m['r2']:.4f} | {m['mae']:.4f} | {m['rmse']:.4f} |"
+            )
+        lines.append("| | | | | |")
+    return "\n".join(lines) + "\n"
+
+
 def main():
+    # Heavy ML imports live here so importing this module (e.g. for the
+    # pure helpers above) needs only numpy/pandas, like cmapss_benchmark.
+    from sklearn.model_selection import GroupKFold
+    from sklearn.ensemble import RandomForestRegressor
+    from sklearn.linear_model import Ridge
+    from sklearn.preprocessing import StandardScaler
+    from sklearn.pipeline import make_pipeline
+    from xgboost import XGBRegressor
+    from lightgbm import LGBMRegressor
     # Set global seed for 100% reproducibility
     np.random.seed(42)
     
@@ -35,33 +109,16 @@ def main():
     
     # Define features and targets
     # CRITICAL: Cycle is now included — it has -0.97 correlation with OverallHealth
-    raw_features = [
-        'Cycle',  # Added: strongest predictor of health degradation
-        'Altitude_m', 'Mach', 'Tamb_K', 'Pamb_Pa', 'RPM_rev_min', 'FuelFlow_kg_s',
-        'P2_Pa', 'T2_K', 'P3_Pa', 'T3_K', 'P4_Pa', 'T4_K'
-    ]
-    physics_features = [
-        'Compressor_PR', 'Compressor_TR', 'Compressor_Eff', 
-        'Combustor_TRise', 'Combustor_Efficiency_Proxy', 
-        'Turbine_ER', 'Turbine_TDrop', 'Turbine_Eff', 
-        'Corrected_RPM', 'Corrected_FuelFlow', 'Estimated_Thrust_Proxy',
-        # New pressure loss and enthalpy features
-        'P3_P2_ratio', 'P4_P3_ratio',
-        'Enthalpy_Rise', 'Enthalpy_Drop',
-        # New cycle-interaction features
-        'Cycle_x_CompEff', 'Cycle_x_TurbEff', 'Cycle_x_CombEff', 'Cycle_x_PR'
-    ]
+    raw_features = list(RAW_FEATURES)
+    physics_features = list(PHYSICS_FEATURES)
     all_features = raw_features + physics_features
-    
-    targets = [
-        'CompressorHealth', 'CombustorHealth', 'TurbineHealth', 
-        'OverallHealth', 'Thrust_N', 'TSFC_g_N_s'
-    ]
-    
+
+    targets = list(TARGETS)
+
     groups = train_df['EngineID'].values
     X_all = train_df[all_features].values
     # Physics-only features for Ridge baseline (include Cycle)
-    ridge_features = ['Cycle'] + [f for f in physics_features if f in train_df.columns]
+    ridge_features = ridge_feature_columns(physics_features, train_df.columns)
     X_phys = train_df[ridge_features].values
     Y = train_df[targets].values
     
@@ -126,12 +183,10 @@ def main():
     print("\n--- Cross-Validation Results (Individual Models) ---")
     for i, target in enumerate(targets):
         print(f"\nTarget: {target}")
-        for name, oof in zip(['XGBoost', 'LightGBM', 'RandomForest', 'Ridge'], 
+        for name, oof in zip(['XGBoost', 'LightGBM', 'RandomForest', 'Ridge'],
                               [oof_xgb, oof_lgbm, oof_rf, oof_ridge]):
-            r2 = r2_score(Y[:, i], oof[:, i])
-            mae = mean_absolute_error(Y[:, i], oof[:, i])
-            rmse = np.sqrt(mean_squared_error(Y[:, i], oof[:, i]))
-            print(f"  {name:12s} - R2: {r2:.4f}, MAE: {mae:.4f}, RMSE: {rmse:.4f}")
+            m = compute_metrics(Y[:, i], oof[:, i])
+            print(f"  {name:12s} - R2: {m['r2']:.4f}, MAE: {m['mae']:.4f}, RMSE: {m['rmse']:.4f}")
     
     # ========== STACKING META-LEARNER ==========
     print("\n--- Training Stacking Meta-Learner ---")
@@ -156,10 +211,8 @@ def main():
         meta_model.fit(meta_features, Y[:, i])
         stack_models.append(meta_model)
         
-        r2 = r2_score(Y[:, i], oof_stacked[:, i])
-        mae = mean_absolute_error(Y[:, i], oof_stacked[:, i])
-        rmse = np.sqrt(mean_squared_error(Y[:, i], oof_stacked[:, i]))
-        print(f"  {target:20s} Stacked - R2: {r2:.4f}, MAE: {mae:.4f}, RMSE: {rmse:.4f}")
+        m = compute_metrics(Y[:, i], oof_stacked[:, i])
+        print(f"  {target:20s} Stacked - R2: {m['r2']:.4f}, MAE: {m['mae']:.4f}, RMSE: {m['rmse']:.4f}")
     
     # ========== TRAIN FINAL MODELS ON ALL DATA ==========
     print("\nTraining final models on full data (300 rows)...")
@@ -192,8 +245,7 @@ def main():
     for i, target in enumerate(targets):
         for b in range(num_bootstraps):
             # Deterministic local RNG for reproducibility
-            rng = np.random.default_rng(b + i * num_bootstraps)
-            idx = rng.choice(len(train_df), size=len(train_df), replace=True)
+            idx = bootstrap_indices(len(train_df), b + i * num_bootstraps)
             X_boot = X_all[idx]
             Y_boot = Y[idx, i]
             
@@ -246,19 +298,13 @@ def main():
     results_dir = os.path.join(BASE_DIR, 'results')
     os.makedirs(results_dir, exist_ok=True)
     
+    report = render_metrics_report(
+        targets,
+        [('XGBoost', oof_xgb), ('RandomForest', oof_rf), ('Ridge', oof_ridge)],
+        Y,
+    )
     with open(os.path.join(results_dir, 'metrics_report.md'), 'w') as f:
-        f.write("# Turbojet Digital Twin - Model Training Metrics Report\n\n")
-        f.write("This report summarizes the Out-of-Fold (OOF) cross-validation performance using 5-Fold GroupKFold cross-validation grouped by `EngineID`.\n\n")
-        f.write("## Target Performance Table\n\n")
-        f.write("| Target | Model | $R^2$ | MAE | RMSE |\n")
-        f.write("| :--- | :--- | :---: | :---: | :---: |\n")
-        for i, target in enumerate(targets):
-            for name, oof in zip(['XGBoost', 'RandomForest', 'Ridge'], [oof_xgb, oof_rf, oof_ridge]):
-                r2 = r2_score(Y[:, i], oof[:, i])
-                mae = mean_absolute_error(Y[:, i], oof[:, i])
-                rmse = np.sqrt(mean_squared_error(Y[:, i], oof[:, i]))
-                f.write(f"| **{target}** | {name} | {r2:.4f} | {mae:.4f} | {rmse:.4f} |\n")
-            f.write("| | | | | |\n")
+        f.write(report)
             
 if __name__ == '__main__':
     main()
