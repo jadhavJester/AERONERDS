@@ -119,6 +119,42 @@ def test_non_degrading_exponential_health_never_crosses_threshold():
     assert dt.estimate_rul_crossover() == np.inf
 
 
+def test_non_degrading_linear_health_never_crosses_threshold():
+    cycles = np.arange(1, 51)
+    # Health improves linearly with no noise: the linear fit wins with a
+    # positive slope, so the linear branch must report no crossover.
+    health = 0.80 + 0.001 * cycles
+
+    dt = DegradationTrend(THRESHOLD)
+    assert dt.fit(cycles, health) is True
+    assert dt.func_type == "linear"
+    a, _ = dt.popt
+    assert a > 0
+    assert dt.estimate_rul_crossover() == np.inf
+
+
+def test_non_finite_health_values_fail_cleanly():
+    cycles = np.arange(1, 7)
+    health = np.array([0.99, 0.98, np.nan, 0.96, 0.95, 0.94])
+
+    dt = DegradationTrend(THRESHOLD)
+    assert dt.fit(cycles, health) is False
+    assert dt.func_type is None
+    assert dt.popt is None
+    assert dt.predict_health([10, 20]) is None
+    assert dt.estimate_rul_crossover() is None
+
+
+def test_non_finite_cycles_fail_cleanly():
+    cycles = np.array([1.0, 2.0, np.nan, 4.0])
+    health = np.array([0.99, 0.98, 0.97, 0.96])
+
+    dt = DegradationTrend(THRESHOLD)
+    assert dt.fit(cycles, health) is False
+    assert dt.func_type is None
+    assert dt.popt is None
+
+
 def test_real_engine_data_end_to_end():
     from pathlib import Path
 
