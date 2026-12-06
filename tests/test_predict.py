@@ -5,8 +5,9 @@ xgboost/lightgbm needed to run them.
 """
 
 import numpy as np
+import pytest
 
-from src.predict import bootstrap_percentiles, stack_predict
+from src.predict import bootstrap_percentiles, estimate_engine_rul, stack_predict
 
 
 class StubModel:
@@ -61,3 +62,47 @@ def test_bootstrap_percentiles_band_contains_median():
     p10, p90 = bootstrap_percentiles(models, X)
     assert np.all(p10 <= 4.5) and np.all(p90 >= 4.5)
     assert np.all(p10 <= p90)
+
+
+def test_estimate_engine_rul_linear_degradation():
+    cycles = np.arange(1, 101)
+    health = 1.0 - 0.002 * cycles
+    result = estimate_engine_rul(cycles, health)
+    assert result is not None
+    func_type, crossover = result
+    assert func_type == "linear"
+    # True crossover: (1.0 - 0.75) / 0.002 = 125
+    assert crossover == pytest.approx(125.0, abs=2.0)
+
+
+def test_estimate_engine_rul_exponential_degradation():
+    cycles = np.arange(1, 101)
+    health = np.exp(-0.005 * cycles)
+    result = estimate_engine_rul(cycles, health)
+    assert result is not None
+    func_type, crossover = result
+    assert func_type == "exponential"
+    # True crossover: ln(0.75) / -0.005 ~= 57.54
+    assert crossover == pytest.approx(57.54, abs=1.5)
+
+
+def test_estimate_engine_rul_too_few_points_returns_none():
+    assert estimate_engine_rul([10], [0.95]) is None
+    assert estimate_engine_rul([], []) is None
+
+
+def test_estimate_engine_rul_non_degrading_returns_inf():
+    cycles = np.arange(1, 51)
+    health = 0.80 + 0.001 * cycles
+    result = estimate_engine_rul(cycles, health)
+    assert result is not None
+    _, crossover = result
+    assert crossover == np.inf
+
+
+def test_estimate_engine_rul_respects_threshold():
+    cycles = np.arange(1, 101)
+    health = 1.0 - 0.002 * cycles
+    _, crossover = estimate_engine_rul(cycles, health, threshold=0.90)
+    # True crossover: (1.0 - 0.90) / 0.002 = 50
+    assert crossover == pytest.approx(50.0, abs=2.0)

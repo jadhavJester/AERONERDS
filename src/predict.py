@@ -32,6 +32,19 @@ def bootstrap_percentiles(models, X, low=10, high=90):
     )
 
 
+def estimate_engine_rul(cycles, health, threshold=0.75):
+    """Fit a degradation trend for one engine and return its RUL crossover.
+
+    Returns ``(func_type, crossover)`` on a successful fit, or ``None``
+    when there are too few points to fit a trend. ``crossover`` is
+    ``inf`` when the fitted trend never crosses ``threshold``.
+    """
+    dt = DegradationTrend(maintenance_threshold=threshold)
+    if not dt.fit(cycles, health):
+        return None
+    return dt.func_type, dt.estimate_rul_crossover()
+
+
 def main():
     BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     DATA_DIR = os.path.join(BASE_DIR, 'data')
@@ -105,12 +118,11 @@ def main():
         engine_mask = val_df['EngineID'] == engine
         engine_cycles = val_df.loc[engine_mask, 'Cycle'].values
         engine_health = val_df.loc[engine_mask, 'OverallHealth_pred'].values
-        
-        dt = DegradationTrend(maintenance_threshold=0.75)
-        success = dt.fit(engine_cycles, engine_health)
-        if success:
-            crossover = dt.estimate_rul_crossover()
-            print(f"Engine {engine}: Trend={dt.func_type:11s} | Est. crossover cycle: {crossover:.1f}")
+
+        result = estimate_engine_rul(engine_cycles, engine_health)
+        if result is not None:
+            func_type, crossover = result
+            print(f"Engine {engine}: Trend={func_type:11s} | Est. crossover cycle: {crossover:.1f}")
         else:
             print(f"Engine {engine}: Not enough data to fit trend.")
 
