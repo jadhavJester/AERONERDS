@@ -1,15 +1,16 @@
 import pandas as pd
 import numpy as np
 import joblib
-from sklearn.metrics import r2_score, mean_absolute_error, mean_squared_error
 import os
 
 try:  # package import: `python -m src.predict` / `import src.predict`
     from src.physics_features import add_physics_features
     from src.degradation_trend import DegradationTrend
+    from src.train_models import compute_metrics
 except ImportError:  # plain script: `python src/predict.py`
     from physics_features import add_physics_features
     from degradation_trend import DegradationTrend
+    from train_models import compute_metrics
 
 def stack_predict(base_models, meta_model, X):
     """Stacked prediction: run each base model, then feed their outputs
@@ -102,15 +103,13 @@ def main():
     for target in targets:
         y_true = val_df[target + '_gt'].values
         y_pred = val_df[target + '_pred'].values
-        
-        r2 = r2_score(y_true, y_pred)
-        mae = mean_absolute_error(y_true, y_pred)
-        rmse = np.sqrt(mean_squared_error(y_true, y_pred))
-        
+
+        m = compute_metrics(y_true, y_pred)
+
         print(f"\n{target}:")
-        print(f"  R2:   {r2:.4f}")
-        print(f"  MAE:  {mae:.4f}")
-        print(f"  RMSE: {rmse:.4f}")
+        print(f"  R2:   {m['r2']:.4f}")
+        print(f"  MAE:  {m['mae']:.4f}")
+        print(f"  RMSE: {m['rmse']:.4f}")
         
     print("\n--- RUL Estimation for Fleet (Test Engines) ---")
     engines = test_df['EngineID'].unique()
