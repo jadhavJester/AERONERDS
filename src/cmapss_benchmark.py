@@ -3,6 +3,11 @@ import numpy as np
 import os
 import joblib
 
+try:  # package import: `python -m src.cmapss_benchmark`
+    from src.train_models import compute_metrics
+except ImportError:  # plain script: `python src/cmapss_benchmark.py`
+    from train_models import compute_metrics
+
 # Sensors with (near-)zero variance in FD001; dropped from the feature set.
 DROP_SENSORS = [1, 5, 6, 10, 16, 18, 19]
 
@@ -61,7 +66,6 @@ def run_cmapss_benchmark():
     # Heavy ML imports are deferred so the pure helpers above stay
     # importable (and testable) without xgboost installed.
     from sklearn.model_selection import GroupKFold
-    from sklearn.metrics import r2_score, mean_absolute_error, mean_squared_error
     from xgboost import XGBRegressor
     from sklearn.ensemble import RandomForestRegressor
     from sklearn.linear_model import Ridge
@@ -151,11 +155,11 @@ def run_cmapss_benchmark():
         
     # Calculate OOF Metrics
     print("\nOut-of-Fold RUL Metrics:")
+    oof_results = {}
     for name, oof in zip(['XGBoost', 'Random Forest', 'Ridge'], [oof_xgb, oof_rf, oof_ridge]):
-        r2 = r2_score(y_train, oof)
-        mae = mean_absolute_error(y_train, oof)
-        rmse = np.sqrt(mean_squared_error(y_train, oof))
-        print(f"  {name:15s} - R2: {r2:.4f}, MAE: {mae:.2f} cycles, RMSE: {rmse:.2f} cycles")
+        m = compute_metrics(y_train, oof)
+        oof_results[name] = m
+        print(f"  {name:15s} - R2: {m['r2']:.4f}, MAE: {m['mae']:.2f} cycles, RMSE: {m['rmse']:.2f} cycles")
         
     # 5. Fit Final Models on Full Training Data
     print("\nFitting final models on full C-MAPSS training set...")
@@ -183,11 +187,9 @@ def run_cmapss_benchmark():
     test_results = {}
     print("\nTest Set RUL Prediction Metrics (vs Ground Truth):")
     for name, pred in zip(['XGBoost', 'Random Forest', 'Ridge'], [pred_xgb, pred_rf, pred_ridge]):
-        r2 = r2_score(y_test, pred)
-        mae = mean_absolute_error(y_test, pred)
-        rmse = np.sqrt(mean_squared_error(y_test, pred))
-        test_results[name] = {"R2": r2, "MAE": mae, "RMSE": rmse}
-        print(f"  {name:15s} - R2: {r2:.4f}, MAE: {mae:.2f} cycles, RMSE: {rmse:.2f} cycles")
+        m = compute_metrics(y_test, pred)
+        test_results[name] = {"R2": m["r2"], "MAE": m["mae"], "RMSE": m["rmse"]}
+        print(f"  {name:15s} - R2: {m['r2']:.4f}, MAE: {m['mae']:.2f} cycles, RMSE: {m['rmse']:.2f} cycles")
         
     # 7. Write Results to Report
     report_path = os.path.join(results_dir, "cmapss_benchmark_report.md")
@@ -217,11 +219,9 @@ def run_cmapss_benchmark():
         f.write("## Cross-Validation Performance (GroupKFold by EngineID)\n")
         f.write("| Model | Out-of-Fold $R^2$ | Out-of-Fold MAE (cycles) | Out-of-Fold RMSE (cycles) |\n")
         f.write("| :--- | :---: | :---: | :---: |\n")
-        for name, oof in zip(['XGBoost', 'Random Forest', 'Ridge'], [oof_xgb, oof_rf, oof_ridge]):
-            r2 = r2_score(y_train, oof)
-            mae = mean_absolute_error(y_train, oof)
-            rmse = np.sqrt(mean_squared_error(y_train, oof))
-            f.write(f"| **{name}** | {r2:.4f} | {mae:.2f} | {rmse:.2f} |\n")
+        for name in ['XGBoost', 'Random Forest', 'Ridge']:
+            m = oof_results[name]
+            f.write(f"| **{name}** | {m['r2']:.4f} | {m['mae']:.2f} | {m['rmse']:.2f} |\n")
         f.write("\n")
         
         f.write("## Unseen Test Set Performance (vs Ground Truth RUL)\n")
