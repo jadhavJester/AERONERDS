@@ -16,6 +16,8 @@ def benchmark_model_pass(models, X, n_runs=1000, timer=time.perf_counter):
     times and returns the average latency in milliseconds per pass
     (all targets predicted). ``timer`` is injectable for tests.
     """
+    if n_runs <= 0:
+        raise ValueError("n_runs must be positive")
     start_time = timer()
     for _ in range(n_runs):
         for model in models:
@@ -25,7 +27,16 @@ def benchmark_model_pass(models, X, n_runs=1000, timer=time.perf_counter):
 
 
 def throughput_hz(latency_ms):
-    """Predictions per second for a per-row latency in milliseconds."""
+    """Predictions per second for a per-row latency in milliseconds.
+
+    A zero latency (below timer resolution) means unbounded throughput,
+    reported as ``inf`` rather than raising ZeroDivisionError; a negative
+    latency is a caller bug and raises ValueError.
+    """
+    if latency_ms < 0:
+        raise ValueError("latency_ms must be non-negative")
+    if latency_ms == 0:
+        return float("inf")
     return 1000.0 / latency_ms
 
 

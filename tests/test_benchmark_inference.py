@@ -5,6 +5,7 @@ xgboost/lightgbm needed to run them.
 """
 
 import numpy as np
+import pytest
 
 from src.benchmark_inference import (
     benchmark_model_pass,
@@ -78,3 +79,21 @@ def test_render_benchmark_markdown_matches_saved_report_shape():
     md = render_benchmark_markdown(0.5, 2.0, 0.05)
     assert md.startswith("# Computational Efficiency & Inference Latency Report")
     assert "Architectural Context" in md
+
+
+def test_benchmark_model_pass_rejects_non_positive_run_count():
+    with pytest.raises(ValueError):
+        benchmark_model_pass([StubModel()], X, n_runs=0, timer=FakeTimer([0.0, 1.0]))
+    with pytest.raises(ValueError):
+        benchmark_model_pass([StubModel()], X, n_runs=-5, timer=FakeTimer([0.0, 1.0]))
+
+
+def test_throughput_hz_zero_latency_is_unbounded_not_a_crash():
+    assert throughput_hz(0) == float("inf")
+    # The report renderer must survive a sub-timer-resolution latency too.
+    assert "inf Hz" in render_benchmark_markdown(0, 2.0, 0.05)
+
+
+def test_throughput_hz_rejects_negative_latency():
+    with pytest.raises(ValueError):
+        throughput_hz(-1.0)
