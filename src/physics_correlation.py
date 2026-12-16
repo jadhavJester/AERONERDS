@@ -20,12 +20,20 @@ def describe_pair(target):
 
 
 def compute_pair_correlation(df, feat, target):
-    """Pearson r and Spearman rho between two columns, ignoring non-finite rows."""
+    """Pearson r and Spearman rho between two columns, ignoring non-finite rows.
+
+    Returns ``(nan, nan)`` when the correlation is undefined — fewer than
+    two finite rows, or a constant column — instead of letting scipy
+    raise ValueError or emit ConstantInputWarning.
+    """
     x = df[feat].values
     y = df[target].values
     mask = np.isfinite(x) & np.isfinite(y)
-    r_val, _ = pearsonr(x[mask], y[mask])
-    rho_val, _ = spearmanr(x[mask], y[mask])
+    x_clean, y_clean = x[mask], y[mask]
+    if len(x_clean) < 2 or np.all(x_clean == x_clean[0]) or np.all(y_clean == y_clean[0]):
+        return float("nan"), float("nan")
+    r_val, _ = pearsonr(x_clean, y_clean)
+    rho_val, _ = spearmanr(x_clean, y_clean)
     return r_val, rho_val
 
 

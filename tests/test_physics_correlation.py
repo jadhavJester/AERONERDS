@@ -54,3 +54,21 @@ def test_describe_pair_known_targets():
 
 def test_describe_pair_unknown_target_falls_back_to_combustor_text():
     assert "Combustor temperature rise" in describe_pair("SomethingElse")
+
+
+def test_degenerate_inputs_return_nan_instead_of_raising():
+    import math
+    import warnings
+
+    cases = [
+        make_df([1.0], [2.0]),                          # single row
+        make_df([np.nan, np.inf], [2.0, 3.0]),          # no finite rows
+        make_df([1.0, 1.0, 1.0], [2.0, 3.0, 4.0]),       # constant feature
+        make_df([1.0, 2.0, 3.0], [4.0, 4.0, 4.0]),       # constant target
+    ]
+    for df in cases:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")  # no scipy ConstantInputWarning either
+            r_val, rho_val = compute_pair_correlation(df, "feat", "target")
+        assert math.isnan(r_val)
+        assert math.isnan(rho_val)
