@@ -6,7 +6,7 @@ This report summarizes the performance, physical consistency, computational spee
 ---
 
 ## 1. Turbojet Test Set Validation Results
-The models were tested on the unseen `test.csv` (61 records) and validated against the ground truth labels:
+The models were tested on the unseen `test.csv` (60 records) and validated against the ground truth labels:
 
 ```
 Loading models...

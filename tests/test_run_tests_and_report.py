@@ -19,6 +19,8 @@ def test_assemble_report_embeds_all_four_step_outputs_and_timestamp():
     assert "CMAPSS" in md
     assert TIMESTAMP in md
     assert md.startswith("# Digital Twin Integrity & Comprehensive Test Report")
+    # data/test.csv has 60 data rows (61 lines including the header).
+    assert "(60 records)" in md
 
 
 def test_assemble_report_defaults_to_all_passed_like_the_old_report():
