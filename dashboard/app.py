@@ -273,7 +273,7 @@ if page == "🏠 Home (Project Overview)":
     
     ### Key Features of this Digital Twin
     * **Multi-Stage Health Surveillance:** Computes specific health factors for Compressor, Combustor, and Turbine stages.
-    * **Bootstrap Uncertainty Quantification:** Ensemble of 15 bootstrapped XGBoost models outputs 10th and 90th percentile predictions to capture structural and data-driven uncertainties.
+    * **Bootstrap Uncertainty Quantification:** Ensemble of 20 bootstrapped XGBoost models outputs 10th and 90th percentile predictions to capture structural and data-driven uncertainties.
     * **Adaptive Degradation Extrapolation:** Fits linear and exponential trends to historic overall health trajectories to project remaining cycles until the critical maintenance crossover threshold ($0.75$).
     """)
 

@@ -50,7 +50,7 @@
 * **Surrogates**:
   - **Primary Model**: Gradient Boosting (XGBoost) for high accuracy.
   - **Interpretable Baseline**: Ridge Regression on physics-only features (proves features carry physical signal).
-  - **Uncertainty Quantification**: 15 bootstrapped XGBoost models outputting $p_{10}$ and $p_{90}$ confidence intervals.
+  - **Uncertainty Quantification**: 20 bootstrapped XGBoost models outputting $p_{10}$ and $p_{90}$ confidence intervals.
 * **Validation**:
   - **GroupKFold by EngineID**: 5-fold split grouping by engine. Ensures *zero data leakage* and tests true model generalization on unseen engines.
 

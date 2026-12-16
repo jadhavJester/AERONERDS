@@ -34,7 +34,9 @@ This repository contains a full **Physics-Informed Digital Twin** solution for r
 │   ├── test_cmapss_benchmark.py # Tests for C-MAPSS benchmark helpers
 │   ├── test_predict.py          # Tests for stacked-inference helpers
 │   ├── test_physics_correlation.py # Tests for correlation helpers
-│   └── test_benchmark_inference.py # Tests for inference-benchmark helpers
+│   ├── test_benchmark_inference.py # Tests for inference-benchmark helpers
+│   ├── test_train_models.py    # Tests for training/metrics helpers
+│   └── test_run_tests_and_report.py # Tests for report-runner helpers
 ├── models/                      # Saved trained models (.pkl)
 ├── results/                     # Output directory for predictions and reports
 │   ├── predictions.csv          # Inference predictions with uncertainty bounds
@@ -104,7 +106,7 @@ To supplement raw sensor readings with gas turbine domain knowledge, we apply is
 ## Validation & Uncertainty Quantification
 
 * **GroupKFold (by EngineID)**: Validation is performed by grouping cycles by `EngineID` (5 splits) to prevent temporal data leakage and ensure models generalize to entirely unseen engines.
-* **Bootstrap Ensembling**: We train an ensemble of 15 bootstrapped XGBoost models per target to estimate the 10th and 90th prediction percentiles, providing a robust conformal uncertainty band around health and performance curves.
+* **Bootstrap Ensembling**: We train an ensemble of 20 bootstrapped XGBoost models per target to estimate the 10th and 90th prediction percentiles, providing a robust conformal uncertainty band around health and performance curves.
 * **RUL Extrapolation**: RUL forecasts fit linear and exponential curves to health histories, selecting the model with the highest $R^2$, and projecting to find the cycle where health drops below the safety threshold of $0.75$.
 
 ---

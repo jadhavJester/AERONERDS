@@ -52,7 +52,7 @@ For each target, we train four distinct models:
 1. **XGBoost (Primary Surrogate)**: Optimized GBDT (`max_depth=3`, `n_estimators=100`, `learning_rate=0.05`) trained on all features.
 2. **Random Forest (Non-linear Baseline)**: Forest of 100 trees (`max_depth=6`) to capture non-linear relationships.
 3. **Ridge Regressor (Physics-Only Baseline)**: Linear regression with $L_2$ regularization fitted **only** on the physics-informed features. Its high accuracy validates the physical feature design.
-4. **Bootstrap Ensemble (Uncertainty Quantifier)**: 15 bootstrapped XGBoost models that output 10th and 90th percentiles to provide robust confidence intervals.
+4. **Bootstrap Ensemble (Uncertainty Quantifier)**: 20 bootstrapped XGBoost models that output 10th and 90th percentiles to provide robust confidence intervals.
 
 ---
 
