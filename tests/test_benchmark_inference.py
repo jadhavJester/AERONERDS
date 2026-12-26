@@ -97,3 +97,13 @@ def test_throughput_hz_zero_latency_is_unbounded_not_a_crash():
 def test_throughput_hz_rejects_negative_latency():
     with pytest.raises(ValueError):
         throughput_hz(-1.0)
+
+
+def test_render_benchmark_markdown_verdict_follows_latency():
+    fast = render_benchmark_markdown(0.5, 2.0, 0.05)
+    assert "**Yes (Sub-millisecond)**" in fast
+    assert "**Yes (Microsecond level)**" in fast
+    slow = render_benchmark_markdown(500.0, 2000.0, 50.0)
+    assert "Sub-millisecond" not in slow
+    assert "Microsecond" not in slow
+    assert slow.count("**No (>= 10 ms)**") == 3

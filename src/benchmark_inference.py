@@ -40,6 +40,20 @@ def throughput_hz(latency_ms):
     return 1000.0 / latency_ms
 
 
+def _suitability(latency_ms, fast_label):
+    """Real-time verdict for a latency, derived from the number itself.
+
+    Under 1 ms earns the model's fast label, under 10 ms is still
+    real-time, anything slower is not — the report must never claim
+    "sub-millisecond" for a 500 ms pass.
+    """
+    if latency_ms < 1:
+        return f"**Yes ({fast_label})**"
+    if latency_ms < 10:
+        return "**Yes**"
+    return "**No (>= 10 ms)**"
+
+
 def render_benchmark_markdown(xgb_ms, rf_ms, ridge_ms):
     """Render the inference-latency report from per-model latencies (ms)."""
     return f"""# Computational Efficiency & Inference Latency Report
@@ -50,9 +64,9 @@ This report documents the computational speed of the trained models for real-tim
 
 | Model Architecture | Average Latency per Row (ms) | Speed (predictions/sec) | Suitable for Real-time? |
 | :--- | :---: | :---: | :---: |
-| **XGBoost (Surrogate)** | {xgb_ms:.4f} ms | {throughput_hz(xgb_ms):.1f} Hz | **Yes (Sub-millisecond)** |
-| **Random Forest (Baseline)** | {rf_ms:.4f} ms | {throughput_hz(rf_ms):.1f} Hz | **Yes** |
-| **Ridge (Physics-Only)** | {ridge_ms:.4f} ms | {throughput_hz(ridge_ms):.1f} Hz | **Yes (Microsecond level)** |
+| **XGBoost (Surrogate)** | {xgb_ms:.4f} ms | {throughput_hz(xgb_ms):.1f} Hz | {_suitability(xgb_ms, "Sub-millisecond")} |
+| **Random Forest (Baseline)** | {rf_ms:.4f} ms | {throughput_hz(rf_ms):.1f} Hz | {_suitability(rf_ms, "Sub-millisecond")} |
+| **Ridge (Physics-Only)** | {ridge_ms:.4f} ms | {throughput_hz(ridge_ms):.1f} Hz | {_suitability(ridge_ms, "Microsecond level")} |
 
 ## Architectural Context
 - **Physics Feature Calculation**: The feature engineering step takes less than **0.05 ms** per row.
