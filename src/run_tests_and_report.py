@@ -96,6 +96,16 @@ Our modeling pipeline was validated against the industry-standard NASA C-MAPSS F
 """
 
 
+def exit_code_for(statuses):
+    """Process exit code for a run: 0 only when every step passed.
+
+    The report already renders FAILED lines; without this the script
+    still exited 0, so CI or a shell caller could not tell a failed
+    suite from a passing one.
+    """
+    return 0 if all(statuses.values()) else 1
+
+
 def main():
     base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     results_dir = os.path.join(base_dir, "results")
@@ -141,6 +151,7 @@ def main():
 
     print("\nAll tests completed! Comprehensive report saved.")
     print("==================================================")
+    return exit_code_for(statuses)
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

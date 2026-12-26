@@ -6,7 +6,7 @@ runner — no model files, datasets, or heavy dependencies needed.
 
 import sys
 
-from src.run_tests_and_report import assemble_report, run_command
+from src.run_tests_and_report import assemble_report, exit_code_for, run_command
 
 TIMESTAMP = "2026-11-21 10:30:00"
 
@@ -68,3 +68,12 @@ def test_run_command_returns_stderr_and_nonzero_on_failure(tmp_path):
         cwd=str(tmp_path))
     assert "boom" in err
     assert rc == 3
+
+
+def test_exit_code_for_is_zero_only_when_all_steps_pass():
+    assert exit_code_for({"predict": True, "benchmark": True,
+                          "correlation": True, "cmapss": True}) == 0
+    assert exit_code_for({"predict": False, "benchmark": True,
+                          "correlation": True, "cmapss": True}) == 1
+    assert exit_code_for({"predict": True, "benchmark": True,
+                          "correlation": True, "cmapss": False}) == 1
