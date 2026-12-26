@@ -106,3 +106,20 @@ def test_estimate_engine_rul_respects_threshold():
     _, crossover = estimate_engine_rul(cycles, health, threshold=0.90)
     # True crossover: (1.0 - 0.90) / 0.002 = 50
     assert crossover == pytest.approx(50.0, abs=2.0)
+
+
+def test_stack_predict_rejects_empty_base_models():
+    with pytest.raises(ValueError):
+        stack_predict([], MeanMetaModel(), X)
+
+
+def test_bootstrap_percentiles_rejects_empty_models_and_bad_band():
+    with pytest.raises(ValueError):
+        bootstrap_percentiles([], X)
+    # low above high would silently return an inverted band.
+    with pytest.raises(ValueError):
+        bootstrap_percentiles([StubModel([1.0])], X, low=90, high=10)
+    with pytest.raises(ValueError):
+        bootstrap_percentiles([StubModel([1.0])], X, low=-5, high=90)
+    with pytest.raises(ValueError):
+        bootstrap_percentiles([StubModel([1.0])], X, low=10, high=101)

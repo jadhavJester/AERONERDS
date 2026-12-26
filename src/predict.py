@@ -15,6 +15,8 @@ except ImportError:  # plain script: `python src/predict.py`
 def stack_predict(base_models, meta_model, X):
     """Stacked prediction: run each base model, then feed their outputs
     to the meta-learner as its features."""
+    if not base_models:
+        raise ValueError("stack_predict needs at least one base model")
     base_preds = [model.predict(X) for model in base_models]
     meta_features = np.column_stack(base_preds)
     return meta_model.predict(meta_features)
@@ -26,6 +28,13 @@ def bootstrap_percentiles(models, X, low=10, high=90):
     Returns the ``low``th and ``high``th percentiles (default 10/90)
     of the per-row predictions of ``models``.
     """
+    if not models:
+        raise ValueError("bootstrap_percentiles needs at least one model")
+    if not 0 <= low <= high <= 100:
+        raise ValueError(
+            f"percentiles must satisfy 0 <= low <= high <= 100, "
+            f"got low={low}, high={high}"
+        )
     boot_preds = np.array([model.predict(X) for model in models])
     return (
         np.percentile(boot_preds, low, axis=0),
