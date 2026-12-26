@@ -33,9 +33,20 @@ TARGETS = [
 
 
 def compute_metrics(y_true, y_pred):
-    """R2, MAE and RMSE between true and predicted values (pure numpy)."""
-    y_true = np.asarray(y_true, dtype=float)
-    y_pred = np.asarray(y_pred, dtype=float)
+    """R2, MAE and RMSE between true and predicted values (pure numpy).
+
+    Inputs are flattened, so a column vector (n, 1) against a flat
+    prediction (n,) compares element-wise instead of broadcasting
+    into an n x n matrix of wrong errors. Empty or mismatched inputs
+    raise ValueError rather than returning NaN metrics.
+    """
+    y_true = np.asarray(y_true, dtype=float).ravel()
+    y_pred = np.asarray(y_pred, dtype=float).ravel()
+    if y_true.size == 0 or y_true.shape != y_pred.shape:
+        raise ValueError(
+            f"y_true and y_pred must be non-empty and the same length, "
+            f"got {y_true.size} and {y_pred.size}"
+        )
     ss_res = float(np.sum((y_true - y_pred) ** 2))
     ss_tot = float(np.sum((y_true - np.mean(y_true)) ** 2))
     # A constant target has no variance to explain; match sklearn's 0.0.

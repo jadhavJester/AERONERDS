@@ -89,3 +89,16 @@ def test_render_metrics_report_uses_compute_metrics():
     off = np.array([[1.0], [2.0], [4.0], [4.0]])
     report = render_metrics_report(["OverallHealth"], [("Ridge", off)], Y)
     assert "| **OverallHealth** | Ridge | 0.8000 | 0.2500 | 0.5000 |" in report
+
+
+def test_compute_metrics_column_vector_matches_flat():
+    # (n, 1) truth vs (n,) predictions must not broadcast to n x n.
+    m = compute_metrics(np.array([[1.0], [2.0], [3.0]]), [1.0, 2.0, 3.0])
+    assert m == {"r2": 1.0, "mae": 0.0, "rmse": 0.0}
+
+
+def test_compute_metrics_rejects_empty_and_mismatched():
+    with pytest.raises(ValueError):
+        compute_metrics([], [])
+    with pytest.raises(ValueError):
+        compute_metrics([1.0, 2.0, 3.0], [1.0, 2.0])
