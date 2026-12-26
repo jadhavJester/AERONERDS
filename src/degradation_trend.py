@@ -16,12 +16,22 @@ class DegradationTrend:
         self.func_type = None
         
     def fit(self, cycles, health_values):
-        """Fits both linear and exp trends, picks the best by R^2."""
-        if len(cycles) < 2:
+        """Fits both linear and exp trends, picks the best by R^2.
+
+        A failed fit clears any previous fit, so predict_health() and
+        estimate_rul_crossover() never silently reuse a stale trend.
+        Mismatched lengths and non-finite values fail cleanly (False)
+        instead of raising inside curve_fit / r2_score.
+        """
+        self.popt = None
+        self.func_type = None
+        cycles = np.asarray(cycles, dtype=float).ravel()
+        health_values = np.asarray(health_values, dtype=float).ravel()
+        if len(cycles) < 2 or len(cycles) != len(health_values):
             return False
-            
-        cycles = np.array(cycles)
-        health_values = np.array(health_values)
+        if not (np.all(np.isfinite(cycles))
+                and np.all(np.isfinite(health_values))):
+            return False
         
         # Linear fit
         try:

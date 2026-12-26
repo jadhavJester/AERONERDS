@@ -202,3 +202,24 @@ def test_real_engine_data_end_to_end():
     # A usable RUL estimate: finite and beyond the observed cycles.
     assert np.isfinite(crossover)
     assert crossover > engine["Cycle"].max()
+
+
+def test_failed_refit_clears_previous_trend():
+    cycles = np.arange(1, 51)
+    dt = DegradationTrend(THRESHOLD)
+    assert dt.fit(cycles, linear_health(cycles)) is True
+    assert dt.estimate_rul_crossover() == pytest.approx(125.0, abs=2.0)
+    # A later failed fit must not leave the old trend live.
+    assert dt.fit([10], [0.95]) is False
+    assert dt.func_type is None
+    assert dt.popt is None
+    assert dt.predict_health([10]) is None
+    assert dt.estimate_rul_crossover() is None
+
+
+def test_fit_rejects_mismatched_and_non_finite_inputs():
+    dt = DegradationTrend(THRESHOLD)
+    assert dt.fit([1, 2, 3], [0.99, 0.98]) is False
+    assert dt.fit([1, 2, 3, 4], [0.99, np.nan, 0.97, 0.96]) is False
+    assert dt.fit([1, 2, np.inf, 4], [0.99, 0.98, 0.97, 0.96]) is False
+    assert dt.func_type is None
