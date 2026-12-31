@@ -102,3 +102,10 @@ def test_compute_metrics_rejects_empty_and_mismatched():
         compute_metrics([], [])
     with pytest.raises(ValueError):
         compute_metrics([1.0, 2.0, 3.0], [1.0, 2.0])
+
+
+def test_compute_metrics_rejects_non_finite_values():
+    with pytest.raises(ValueError):
+        compute_metrics([1.0, float("nan")], [1.0, 2.0])
+    with pytest.raises(ValueError):
+        compute_metrics([1.0, 2.0], [1.0, float("inf")])

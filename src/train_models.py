@@ -37,8 +37,9 @@ def compute_metrics(y_true, y_pred):
 
     Inputs are flattened, so a column vector (n, 1) against a flat
     prediction (n,) compares element-wise instead of broadcasting
-    into an n x n matrix of wrong errors. Empty or mismatched inputs
-    raise ValueError rather than returning NaN metrics.
+    into an n x n matrix of wrong errors. Empty, mismatched, or
+    non-finite inputs raise ValueError rather than returning NaN
+    metrics that would silently poison a report table.
     """
     y_true = np.asarray(y_true, dtype=float).ravel()
     y_pred = np.asarray(y_pred, dtype=float).ravel()
@@ -47,6 +48,8 @@ def compute_metrics(y_true, y_pred):
             f"y_true and y_pred must be non-empty and the same length, "
             f"got {y_true.size} and {y_pred.size}"
         )
+    if not (np.all(np.isfinite(y_true)) and np.all(np.isfinite(y_pred))):
+        raise ValueError("y_true and y_pred must contain only finite values")
     ss_res = float(np.sum((y_true - y_pred) ** 2))
     ss_tot = float(np.sum((y_true - np.mean(y_true)) ** 2))
     # A constant target has no variance to explain; match sklearn's 0.0.
