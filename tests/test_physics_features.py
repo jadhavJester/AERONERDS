@@ -113,3 +113,10 @@ def test_real_training_data_runs_and_stays_finite():
     assert len(out) == len(df)
     for col in EXPECTED_NEW:
         assert col in out.columns
+
+
+def test_missing_required_columns_are_all_named():
+    df = make_df().drop(columns=["Mach", "T3_K"])
+    with pytest.raises(ValueError, match="Mach") as excinfo:
+        add_physics_features(df)
+    assert "T3_K" in str(excinfo.value)

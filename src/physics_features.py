@@ -1,12 +1,28 @@
 import pandas as pd
 import numpy as np
 
+# Sensor columns add_physics_features reads. Cycle is optional (it only
+# gates the cycle-interaction features), so it is not listed here.
+REQUIRED_COLUMNS = [
+    'Pamb_Pa', 'Tamb_K', 'P2_Pa', 'T2_K', 'P3_Pa', 'T3_K',
+    'P4_Pa', 'T4_K', 'FuelFlow_kg_s', 'RPM_rev_min', 'Mach',
+]
+
 def add_physics_features(df: pd.DataFrame) -> pd.DataFrame:
     """
     Computes physics-informed features from raw turbojet sensor data.
     Includes thermodynamic stage efficiencies, corrected parameters,
     interaction features, and degradation-aware cross terms.
+
+    Raises ValueError naming every missing required sensor column,
+    instead of a bare KeyError for whichever column is read first.
     """
+    missing = [c for c in REQUIRED_COLUMNS if c not in df.columns]
+    if missing:
+        raise ValueError(
+            "add_physics_features is missing required column(s): "
+            + ", ".join(missing)
+        )
     out = df.copy()
     
     # Constants
