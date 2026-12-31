@@ -109,3 +109,9 @@ def test_compute_metrics_rejects_non_finite_values():
         compute_metrics([1.0, float("nan")], [1.0, 2.0])
     with pytest.raises(ValueError):
         compute_metrics([1.0, 2.0], [1.0, float("inf")])
+
+
+def test_bootstrap_indices_rejects_non_positive_or_fractional_n():
+    for bad in (0, -1, 2.5, True):
+        with pytest.raises(ValueError):
+            bootstrap_indices(bad, seed=0)

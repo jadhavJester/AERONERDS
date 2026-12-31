@@ -65,7 +65,15 @@ def ridge_feature_columns(physics_features, columns):
 
 
 def bootstrap_indices(n, seed):
-    """Deterministic bootstrap resample indices for ``n`` rows."""
+    """Deterministic bootstrap resample indices for ``n`` rows.
+
+    ``n`` must be a positive integer: 0 would silently resample
+    nothing (training a bootstrap model on no rows), and a negative
+    or fractional ``n`` otherwise fails inside numpy with a message
+    that never mentions this helper.
+    """
+    if isinstance(n, bool) or not isinstance(n, (int, np.integer)) or n < 1:
+        raise ValueError(f"n must be a positive integer, got {n!r}")
     rng = np.random.default_rng(seed)
     return rng.choice(n, size=n, replace=True)
 
