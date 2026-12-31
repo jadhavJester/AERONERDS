@@ -223,3 +223,14 @@ def test_fit_rejects_mismatched_and_non_finite_inputs():
     assert dt.fit([1, 2, 3, 4], [0.99, np.nan, 0.97, 0.96]) is False
     assert dt.fit([1, 2, np.inf, 4], [0.99, 0.98, 0.97, 0.96]) is False
     assert dt.func_type is None
+
+
+def test_fit_rejects_constant_cycles():
+    # All observations at one cycle: no trend is identifiable, and
+    # curve_fit otherwise invents an arbitrary slope.
+    dt = DegradationTrend(THRESHOLD)
+    assert dt.fit([5, 5, 5], [0.9, 0.8, 0.7]) is False
+    assert dt.func_type is None
+    assert dt.popt is None
+    assert dt.predict_health([10]) is None
+    assert dt.estimate_rul_crossover() is None

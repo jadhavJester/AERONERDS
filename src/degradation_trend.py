@@ -29,6 +29,10 @@ class DegradationTrend:
         health_values = np.asarray(health_values, dtype=float).ravel()
         if len(cycles) < 2 or len(cycles) != len(health_values):
             return False
+        if np.all(cycles == cycles[0]):
+            # A single distinct cycle identifies no trend; curve_fit
+            # would still return an arbitrary slope for it.
+            return False
         if not (np.all(np.isfinite(cycles))
                 and np.all(np.isfinite(health_values))):
             return False
