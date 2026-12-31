@@ -107,3 +107,13 @@ def test_render_benchmark_markdown_verdict_follows_latency():
     assert "Sub-millisecond" not in slow
     assert "Microsecond" not in slow
     assert slow.count("**No (>= 10 ms)**") == 3
+
+
+def test_benchmark_model_pass_rejects_empty_model_list():
+    with pytest.raises(ValueError):
+        benchmark_model_pass([], X, n_runs=3, timer=FakeTimer([0.0, 1.0]))
+
+
+def test_throughput_hz_rejects_nan_latency():
+    with pytest.raises(ValueError):
+        throughput_hz(float("nan"))
